@@ -159,6 +159,12 @@ button:active {
   <h1>📈 Stock Predictor</h1>
   <p>Paste closing prices (comma-separated).  
   Last 60 will be used automatically.</p>
+   
+  <input
+  id="symbol"
+  placeholder="Enter stock symbol (AAPL, TSLA, INFY.NS)"
+  class="input"
+  />
 
   <textarea id="prices" placeholder="Example: 180.2, 181.1, 182.0, ..."></textarea>
 
@@ -168,38 +174,84 @@ button:active {
 </div>
 
 <script>
+const BACKEND_URL = "https://stock-price-predictor-api.onrender.com";
+
 async function predict() {
-  const input = document.getElementById("prices").value;
+  const symbolInput = document.getElementById("symbol");
+  const pricesInput = document.getElementById("prices");
   const resultBox = document.getElementById("result");
 
-  if (!input.trim()) {
-    alert("Please enter prices");
-    return;
-  }
+  const symbol = symbolInput ? symbolInput.value.trim().toUpperCase() : "";
+  const manualInput = pricesInput.value.trim();
 
-  const prices = input.split(",").map(p => parseFloat(p.trim())).filter(p => !isNaN(p));
+  resultBox.style.display = "block";
 
   try {
-    const res = await fetch("https://stock-price-predictor-api.onrender.com/predict", {
+    let prices = [];
+
+    // 🟢 MODE 1: SYMBOL PROVIDED → FETCH FROM BACKEND
+    if (symbol) {
+      resultBox.innerText = "Fetching prices for " + symbol + "...";
+
+      const priceRes = await fetch(`${BACKEND_URL}/prices/${symbol}`);
+      const priceData = await priceRes.json();
+
+      if (priceData.error) {
+        resultBox.innerText = priceData.error;
+        return;
+      }
+
+      prices = priceData.prices;
+    }
+
+    // 🟢 MODE 2: MANUAL PRICES (fallback)
+    else if (manualInput) {
+      prices = manualInput
+        .split(",")
+        .map(p => parseFloat(p.trim()))
+        .filter(p => !isNaN(p));
+
+      if (prices.length < 60) {
+        resultBox.innerText = "Please enter at least 60 prices";
+        return;
+      }
+    }
+
+    // ❌ NOTHING PROVIDED
+    else {
+      alert("Enter a stock symbol OR paste prices");
+      return;
+    }
+
+    // 🟢 PREDICTION
+    resultBox.innerText = "Predicting price...";
+
+    const predictRes = await fetch(`${BACKEND_URL}/predict`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prices })
     });
 
-    const data = await res.json();
+    const data = await predictRes.json();
 
     if (data.predicted_price) {
-      resultBox.style.display = "block";
-      resultBox.innerHTML = `Predicted Price: <br> $${data.predicted_price.toFixed(2)}`;
+      resultBox.innerHTML = `
+        ${symbol ? `<strong>${symbol}</strong><br/>` : ""}
+        Predicted Price:<br/>
+        <strong>$${data.predicted_price.toFixed(2)}</strong>
+      `;
     } else {
-      alert(data.error || "Prediction failed");
+      resultBox.innerText = data.error || "Prediction failed";
     }
+
   } catch (err) {
-    alert("Backend not running or CORS issue");
+    resultBox.innerText = "Backend error or network issue";
   }
 }
 </script>
 
+
 </body>
 </html>
+
 
