@@ -180,7 +180,7 @@ async function predict() {
   const prices = input.split(",").map(p => parseFloat(p.trim())).filter(p => !isNaN(p));
 
   try {
-    const res = await fetch("http://127.0.0.1:8000/predict", {
+    const res = await fetch("https://stock-price-predictor-api.onrender.com/predict", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prices })
@@ -202,3 +202,4 @@ async function predict() {
 
 </body>
 </html>
+
